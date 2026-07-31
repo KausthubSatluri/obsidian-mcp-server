@@ -49,32 +49,33 @@ function getCommonVaultLocations(): string[] {
 /**
  * Recursively searches for Obsidian vaults in a directory
  */
-async function searchForVaults(directory: string, depth: number = 2): Promise<VaultInfo[]> {
-  const vaults: VaultInfo[] = [];
-
-  if (depth <= 0) {
-    return vaults;
+async function searchForVaults(directory: string, depth: number = 6): Promise<VaultInfo[]> {
+  if (depth < 0) {
+    return [];
   }
+
+  if (await isObsidianVault(directory)) {
+    return [{
+      name: path.basename(directory),
+      path: directory,
+    }];
+  }
+
+  if (depth === 0) {
+    return [];
+  }
+
+  const vaults: VaultInfo[] = [];
 
   try {
     const entries = await fs.readdir(directory, { withFileTypes: true });
 
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || entry.name === '.obsidian') continue;
 
       const fullPath = path.join(directory, entry.name);
-
-      // Check if this directory is a vault (contains .obsidian folder)
-      if (await isObsidianVault(fullPath)) {
-        vaults.push({
-          name: entry.name,
-          path: fullPath,
-        });
-      } else {
-        // Recurse into subdirectories
-        const subVaults = await searchForVaults(fullPath, depth - 1);
-        vaults.push(...subVaults);
-      }
+      const subVaults = await searchForVaults(fullPath, depth - 1);
+      vaults.push(...subVaults);
     }
   } catch (error) {
     // Skip directories we can't read
